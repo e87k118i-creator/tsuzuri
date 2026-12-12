@@ -1,0 +1,73 @@
+:root {
+  color-scheme: light;
+  background: #f6f1e7;
+  color: #2e3029;
+  font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+  --paper: #fffdf7;
+  --ink-muted: #5c6053;
+  --edge: #dfd9cb;
+  --accent: #3e5647;
+  --journal: #dfeadd;
+  --event: #f7e8cb;
+  --both: #e9dff1;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+button, input { font: inherit; }
+button { cursor: pointer; color: inherit; }
+button, .legend span { border-radius: .45rem; }
+button { min-height: 44px; border: 1px solid var(--edge); background: var(--paper); padding: .55rem .75rem; }
+button:disabled { cursor: wait; opacity: .6; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+h1, h2, h3, p { margin: 0; }
+h1, h2, h3, .entry-body {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", Georgia, serif;
+}
+h1 { font-size: clamp(2rem, 7vw, 3rem); letter-spacing: .11em; }
+h2 { font-size: 1.24rem; }
+.masthead, main { max-width: 46rem; margin-inline: auto; padding-inline: clamp(.85rem, 4vw, 2rem); }
+.masthead { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding-block: 1.5rem 1rem; }
+main { padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
+.sheet, dialog { background: var(--paper); border: 1px solid var(--edge); border-radius: .6rem; }
+.login { display: grid; gap: .9rem; padding: 1.25rem; max-width: 26rem; }
+label { display: grid; gap: .35rem; font-size: .9rem; font-weight: 600; }
+input { min-height: 44px; width: 100%; color: inherit; background: white; border: 1px solid #aaa699; border-radius: .4rem; padding: .55rem .65rem; font-size: 1rem; }
+.primary, nav button[aria-current="page"] { color: white; background: var(--accent); border-color: var(--accent); }
+.quiet { background: transparent; }
+nav { display: grid; grid-template-columns: repeat(4, 1fr); gap: .35rem; margin-bottom: 1.15rem; }
+nav button { padding-inline: .2rem; font-size: clamp(.76rem, 3.1vw, .95rem); white-space: nowrap; }
+.month, .day-header, .day-controls { display: flex; align-items: center; gap: .5rem; }
+.month { margin-bottom: .85rem; }
+.month h2 { flex: 1; text-align: center; }
+.month button { min-width: 44px; }
+.calendar { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: .3rem; }
+.weekday { text-align: center; color: var(--ink-muted); font-size: .82rem; padding-bottom: .25rem; }
+.calendar button { min-width: 0; padding-inline: 0; height: clamp(44px, 11vw, 72px); }
+.has-diary { background: var(--journal); }
+.has-event { background: var(--event); }
+.has-both { background: var(--both); }
+.calendar [aria-current="date"] { border: 2px solid var(--accent); font-weight: 700; }
+.legend { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .85rem; font-size: .8rem; }
+.legend span { padding: .25rem .5rem; }
+.search { margin-bottom: .85rem; }
+.search > div { display: flex; gap: .5rem; margin-top: .3rem; }
+.search button { flex: none; }
+.entry-list { display: grid; gap: .6rem; }
+.entry-card { display: grid; gap: .4rem; text-align: start; padding: .85rem 1rem; width: 100%; }
+.entry-card time, .tags, .empty { color: var(--ink-muted); font-size: .86rem; }
+.entry-body { line-height: 1.85; overflow-wrap: anywhere; white-space: pre-wrap; }
+.entry-preview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.empty, #notice { padding: .75rem 0; }
+.error { color: #842f29; }
+dialog { width: min(42rem, calc(100% - 1.5rem)); max-height: 85vh; padding: 1.1rem; color: inherit; }
+dialog::backdrop { background: #27292266; }
+.day-header, .day-controls { justify-content: space-between; }
+.day-controls { margin-top: 1rem; }
+#day-content { padding-top: 1rem; touch-action: pan-y; }
+.events, .review-entry + .review-entry { border-top: 1px solid var(--edge); margin-top: 1rem; padding-top: .85rem; }
+.events h3 { margin-bottom: .4rem; }
+.events p { white-space: pre-wrap; overflow-wrap: anywhere; }
+.review { padding: .85rem 1rem; }
+.review-entry h3 { margin-bottom: .45rem; }
+.date-link { padding: .3rem .5rem; font-size: .95rem; }

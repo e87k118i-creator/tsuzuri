@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f1e7">
+  <meta name="referrer" content="no-referrer">
+  <title>つづり</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.95.3/dist/umd/supabase.js"></script>
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <h1>つづり</h1>
+    <button id="sign-out" class="quiet" type="button" hidden>ログアウト</button>
+  </header>
+  <main>
+    <p id="notice" role="status" hidden></p>
+    <form id="login" class="sheet login" hidden>
+      <h2>ログイン</h2>
+      <label>メールアドレス <input name="email" type="email" autocomplete="username" required></label>
+      <label>パスワード <input name="password" type="password" autocomplete="current-password" required></label>
+      <button class="primary" type="submit">ログイン</button>
+    </form>
+    <section id="journal" hidden aria-label="日記帳">
+      <nav id="views" aria-label="日記帳の表示">
+        <button data-view="calendar" type="button">カレンダー</button>
+        <button data-view="entries" type="button">日記一覧</button>
+        <button data-view="search" type="button">検索</button>
+        <button data-view="review" type="button">振り返り</button>
+      </nav>
+      <div id="month-controls" class="month">
+        <button id="previous" type="button" aria-label="前の月">‹</button>
+        <h2 id="month"></h2>
+        <button id="next" type="button" aria-label="次の月">›</button>
+        <button id="today" class="quiet" type="button">今月</button>
+      </div>
+      <form id="search-form" class="search" role="search" hidden>
+        <label for="search">キーワード</label>
+        <div>
+          <input id="search" type="search" placeholder="日記本文・タグ" required>
+          <button class="primary" type="submit">検索</button>
+        </div>
+      </form>
+      <div id="content" aria-busy="false"></div>
+    </section>
+  </main>
+  <dialog id="day" aria-labelledby="day-date">
+    <div class="day-header">
+      <h2 id="day-date" tabindex="-1"></h2>
+      <form method="dialog"><button class="quiet">閉じる</button></form>
+    </div>
+    <div id="day-content" aria-busy="false"></div>
+    <div class="day-controls">
+      <button id="day-back" type="button">‹ 前日</button>
+      <button id="day-next" type="button">翌日 ›</button>
+    </div>
+  </dialog>
+</body>
+</html>

@@ -1,0 +1,322 @@
+import { supabaseUrl, supabaseKey } from './config.js';
+
+const byId = id => document.getElementById(id);
+const login = byId('login');
+const signOut = byId('sign-out');
+const journal = byId('journal');
+const searchForm = byId('search-form');
+const content = byId('content');
+const dialog = byId('day');
+const dayContent = byId('day-content');
+const todayLabel = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' });
+const dateLabel = new Intl.DateTimeFormat('ja-JP', {
+  dateStyle: 'full', timeZone: 'UTC',
+});
+const dayText = date => dateLabel.format(dateAt(date));
+const monthLabel = new Intl.DateTimeFormat('ja-JP', {
+  year: 'numeric', month: 'long', timeZone: 'UTC',
+});
+const dateAt = date => new Date(date + 'T00:00:00Z');
+const dateKey = date => date.toISOString().slice(0, 10);
+
+let month = todayLabel.format(new Date()).slice(0, 7);
+let view = 'calendar';
+let query = '';
+let openDate;
+let accountId;
+let viewRequest = 0;
+let dayRequest = 0;
+let swipeStart;
+let client;
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function button(text, action, className) {
+  const control = node('button', text, className);
+  control.type = 'button';
+  control.addEventListener('click', action);
+  return control;
+}
+
+function notice(message, error = false) {
+  const status = byId('notice');
+  status.textContent = message;
+  status.classList.toggle('error', error);
+  status.hidden = !message;
+}
+
+function shiftMonth(offset) {
+  const next = dateAt(month + '-01');
+  next.setUTCMonth(next.getUTCMonth() + offset);
+  return dateKey(next).slice(0, 7);
+}
+
+async function records(name, start, end, dateColumn) {
+  const pageSize = 500;
+  const rows = [];
+  for (let first = 0; ; first += pageSize) {
+    const { data, error } = await client.rpc(name, { p_start: start, p_end: end })
+      .order(dateColumn, { ascending: name !== 'diary_read' })
+      .range(first, first + pageSize - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
+  }
+}
+
+function calendar(rows, first, last) {
+  const grid = node('div', '', 'calendar');
+  for (const weekday of '日月火水木金土') grid.append(node('span', weekday, 'weekday'));
+  const currentDate = todayLabel.format(new Date());
+  const byDate = new Map(rows.map(row => [row.entry_date, row]));
+  const marks = [
+    ['', '記録なし'], ['has-diary', '日記'], ['has-event', '予定'], ['has-both', '日記と予定'],
+  ];
+  for (let i = 0; i < dateAt(first).getUTCDay(); i++) {
+    grid.append(node('span'));
+  }
+  for (let i = 1; i <= dateAt(last).getUTCDate(); i++) {
+    const date = month + '-' + String(i).padStart(2, '0');
+    const row = byDate.get(date);
+    const mark = Number(Boolean(row?.has_diary)) + 2 * Number(Boolean(row?.has_event));
+    const [className, label] = marks[mark];
+    const day = button(String(i), () => showDay(date), className);
+    day.setAttribute('aria-label', dayText(date) + '、' + label);
+    if (date === currentDate) day.setAttribute('aria-current', 'date');
+    grid.append(day);
+  }
+  const legend = node('div', '', 'legend');
+  for (const [className, label] of marks.slice(1)) legend.append(node('span', label, className));
+  content.replaceChildren(grid, legend);
+}
+
+function entries(rows, review) {
+  if (!rows.length) {
+    content.replaceChildren(node('p', view === 'search' ? '一致する日記はありません。' : 'この月の日記はありません。', 'empty'));
+    return;
+  }
+  const list = node('div', '', review ? 'sheet review' : 'entry-list');
+  for (const row of rows) {
+    const date = row.entry_date;
+    const time = node('time', dayText(date));
+    time.dateTime = date;
+    const body = node('p', row.body, 'entry-body' + (review ? '' : ' entry-preview'));
+    if (review) {
+      const article = node('article', '', 'review-entry');
+      const heading = node('h3');
+      const link = button('', () => showDay(date), 'date-link');
+      link.append(time);
+      heading.append(link);
+      article.append(heading, body);
+      list.append(article);
+    } else {
+      const card = button('', () => showDay(date), 'entry-card');
+      card.append(time, body);
+      list.append(card);
+    }
+  }
+  content.replaceChildren(list);
+}
+
+function finishError(target, retry) {
+  const message = node('p', '読み込めませんでした。通信状況をご確認ください。', 'empty error');
+  message.setAttribute('role', 'alert');
+  target.replaceChildren(message, button('もう一度読み込む', retry));
+}
+
+async function render() {
+  if (!accountId) return;
+  const request = ++viewRequest;
+  const currentView = view;
+  const currentQuery = query;
+  const first = month + '-01';
+  const end = dateAt(shiftMonth(1) + '-01');
+  end.setUTCDate(0);
+  const last = dateKey(end);
+
+  for (const control of byId('views').querySelectorAll('button')) {
+    control.toggleAttribute('aria-current', control.dataset.view === view);
+    if (control.dataset.view === view) control.setAttribute('aria-current', 'page');
+  }
+  byId('month-controls').hidden = view === 'search';
+  byId('month').textContent = monthLabel.format(dateAt(first));
+  searchForm.hidden = view !== 'search';
+  content.replaceChildren();
+
+  if (view === 'search' && !query) {
+    content.setAttribute('aria-busy', 'false');
+    return;
+  }
+
+  content.setAttribute('aria-busy', 'true');
+  content.append(node('p', '読み込み中…', 'empty'));
+  try {
+    if (currentView === 'calendar') {
+      const rows = await records('diary_calendar', first, last, 'entry_date');
+      if (request === viewRequest) calendar(rows, first, last);
+      return;
+    }
+    const searching = currentView === 'search';
+    const rows = await records('diary_read', searching ? '0001-01-01' : first, searching ? '9999-12-31' : last, 'entry_date');
+    if (request !== viewRequest) return;
+    const normalize = value => value.normalize('NFKC').toLocaleLowerCase('ja');
+    const matches = searching ? rows.filter(row =>
+      [row.body, ...(row.tags ?? [])].some(value => normalize(value).includes(normalize(currentQuery))),
+    ) : rows;
+    entries(matches, currentView === 'review');
+  } catch {
+    if (request === viewRequest) finishError(content, render);
+  } finally {
+    if (request === viewRequest) content.setAttribute('aria-busy', 'false');
+  }
+}
+
+async function showDay(date) {
+  if (!accountId) return;
+  openDate = date;
+  const request = ++dayRequest;
+  byId('day-date').textContent = dayText(date);
+  dayContent.replaceChildren(node('p', '読み込み中…', 'empty'));
+  dayContent.setAttribute('aria-busy', 'true');
+  if (!dialog.open) {
+    dialog.showModal();
+    byId('day-date').focus();
+  }
+  try {
+    const [[entry], events] = await Promise.all([
+      records('diary_read', date, date, 'entry_date'),
+      records('diary_read_events', date, date, 'event_date'),
+    ]);
+    if (request !== dayRequest || !dialog.open) return;
+    const displayed = [entry ? node('p', entry.body, 'entry-body') : node('p', 'この日の日記はありません。', 'empty')];
+    if (entry?.tags?.length) displayed.push(node('p', entry.tags.join(' ・ '), 'tags'));
+    if (events.length) {
+      const section = node('section', '', 'events');
+      section.append(node('h3', '予定'));
+      const list = node('ul');
+      for (const event of events) {
+        const item = node('li', [event.event_time?.slice(0, 5), event.title].filter(Boolean).join(' '));
+        if (event.notes) item.append(node('p', event.notes));
+        list.append(item);
+      }
+      section.append(list);
+      displayed.push(section);
+    }
+    dayContent.replaceChildren(...displayed);
+  } catch {
+    if (request === dayRequest && dialog.open) finishError(dayContent, () => showDay(date));
+  } finally {
+    if (request === dayRequest) dayContent.setAttribute('aria-busy', 'false');
+  }
+}
+
+function moveDay(offset) {
+  const date = dateAt(openDate);
+  date.setUTCDate(date.getUTCDate() + offset);
+  return showDay(dateKey(date));
+}
+
+function updateSession(session) {
+  const nextId = session?.user.id ?? null;
+  if (accountId === nextId) return;
+  accountId = nextId;
+  ++viewRequest;
+  ++dayRequest;
+  if (dialog.open) dialog.close();
+  content.replaceChildren();
+  dayContent.replaceChildren();
+  query = '';
+  searchForm.reset();
+  login.hidden = Boolean(accountId);
+  journal.hidden = !accountId;
+  signOut.hidden = !accountId;
+  notice('');
+  render();
+}
+
+byId('views').addEventListener('click', event => {
+  const control = event.target.closest('button[data-view]');
+  if (!control || control.dataset.view === view) return;
+  view = control.dataset.view;
+  render();
+});
+byId('previous').addEventListener('click', () => { month = shiftMonth(-1); render(); });
+byId('next').addEventListener('click', () => { month = shiftMonth(1); render(); });
+byId('today').addEventListener('click', () => {
+  month = todayLabel.format(new Date()).slice(0, 7);
+  render();
+});
+searchForm.addEventListener('submit', event => {
+  event.preventDefault();
+  query = byId('search').value.trim();
+  render();
+});
+byId('day-back').addEventListener('click', () => moveDay(-1));
+byId('day-next').addEventListener('click', () => moveDay(1));
+dialog.addEventListener('close', () => {
+  ++dayRequest;
+  dayContent.replaceChildren();
+});
+dayContent.addEventListener('touchstart', event => {
+  const touch = event.touches.length === 1 ? event.touches[0] : null;
+  swipeStart = touch ? [touch.clientX, touch.clientY] : null;
+}, { passive: true });
+dayContent.addEventListener('touchend', event => {
+  if (!swipeStart || event.touches.length) return;
+  const touch = event.changedTouches[0];
+  const dx = touch.clientX - swipeStart[0];
+  const dy = touch.clientY - swipeStart[1];
+  swipeStart = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) moveDay(dx > 0 ? -1 : 1);
+}, { passive: true });
+dayContent.addEventListener('touchcancel', () => { swipeStart = null; });
+
+login.addEventListener('submit', async event => {
+  event.preventDefault();
+  const submit = login.querySelector('button');
+  submit.disabled = true;
+  notice('ログインしています…');
+  try {
+    const { data, error } = await client.auth.signInWithPassword({
+      email: login.elements.email.value.trim(),
+      password: login.elements.password.value,
+    });
+    if (error) throw error;
+    login.reset();
+    updateSession(data.session);
+  } catch {
+    notice('ログインできませんでした。入力内容と通信状況をご確認ください。', true);
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+signOut.addEventListener('click', async () => {
+  signOut.disabled = true;
+  try {
+    const { error } = await client.auth.signOut({ scope: 'local' });
+    if (error) throw error;
+    updateSession(null);
+  } catch {
+    notice('ログアウトできませんでした。もう一度お試しください。', true);
+  } finally {
+    signOut.disabled = false;
+  }
+});
+
+if (globalThis.supabase) {
+  client = globalThis.supabase.createClient(supabaseUrl, supabaseKey, {
+    auth: { storageKey: 'tsuzuri-auth', detectSessionInUrl: false },
+  });
+  client.auth.onAuthStateChange((_event, session) => {
+    // Schedule reads outside the auth callback.
+    setTimeout(() => updateSession(session), 0);
+  });
+} else {
+  notice('ログイン機能を読み込めませんでした。通信状況を確認してページを再読み込みしてください。', true);
+}
