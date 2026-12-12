@@ -55,6 +55,12 @@
         </div>
       </form>
       <div id="content" aria-busy="false"></div>
+      <details class="chat-import">
+        <summary>チャットの記録を取り込む</summary>
+        <label>つづりの会話記録ファイル
+          <input id="chat-import" type="file" accept="application/json,.json">
+        </label>
+      </details>
     </section>
   </main>
   <dialog id="day" aria-labelledby="day-date">
@@ -67,6 +73,14 @@
       <button id="day-back" type="button">‹ 前日</button>
       <button id="day-next" type="button">翌日 ›</button>
     </div>
+  </dialog>
+  <dialog id="photo-dialog" aria-labelledby="photo-title">
+    <div class="day-header">
+      <h2 id="photo-title">日記の写真</h2>
+      <form method="dialog"><button class="quiet">閉じる</button></form>
+    </div>
+    <img id="photo-full" alt="">
+    <p id="photo-caption"></p>
   </dialog>
 </body>
 </html>

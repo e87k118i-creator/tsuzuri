@@ -1,3 +1,4 @@
+import { diaryMedia } from './media.js';
 import { supabaseUrl, supabaseKey } from './config.js';
 
 const byId = id => document.getElementById(id);
@@ -12,6 +13,9 @@ const searchForm = byId('search-form');
 const content = byId('content');
 const dialog = byId('day');
 const dayContent = byId('day-content');
+const photoDialog = byId('photo-dialog');
+const photoFull = byId('photo-full');
+const chatImport = byId('chat-import');
 const todayLabel = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Tokyo' });
 const dateLabel = new Intl.DateTimeFormat('ja-JP', {
   dateStyle: 'full', timeZone: 'UTC',
@@ -32,6 +36,7 @@ let viewRequest = 0;
 let dayRequest = 0;
 let swipeStart;
 let client;
+let media;
 let pendingEmail = '';
 
 function node(tag, text, className) {
@@ -66,7 +71,7 @@ async function records(name, start, end, dateColumn) {
   const rows = [];
   for (let first = 0; ; first += pageSize) {
     const { data, error } = await client.rpc(name, { p_start: start, p_end: end })
-      .order(dateColumn, { ascending: name !== 'diary_read' })
+      .order(dateColumn, { ascending: name !== 'tsuzuri_read_journal' })
       .range(first, first + pageSize - 1);
     if (error) throw error;
     rows.push(...data);
@@ -167,7 +172,7 @@ async function render() {
       return;
     }
     const searching = currentView === 'search';
-    const rows = await records('diary_read', searching ? '0001-01-01' : first, searching ? '9999-12-31' : last, 'entry_date');
+    const rows = await records('tsuzuri_read_journal', searching ? '0001-01-01' : first, searching ? '9999-12-31' : last, 'entry_date');
     if (request !== viewRequest) return;
     const normalize = value => value.normalize('NFKC').toLocaleLowerCase('ja');
     const matches = searching ? rows.filter(row =>
@@ -181,9 +186,17 @@ async function render() {
   }
 }
 
+function zoomPhoto(src, caption) {
+  photoFull.src = src;
+  photoFull.alt = caption || '日記の写真';
+  byId('photo-caption').textContent = caption;
+  photoDialog.showModal();
+}
+
 async function showDay(date) {
   if (!accountId) return;
   openDate = date;
+  media.clear();
   const request = ++dayRequest;
   byId('day-date').textContent = dayText(date);
   dayContent.replaceChildren(node('p', '読み込み中…', 'empty'));
@@ -193,13 +206,22 @@ async function showDay(date) {
     byId('day-date').focus();
   }
   try {
-    const [[entry], events] = await Promise.all([
+    const [[entry], events, sections] = await Promise.all([
       records('diary_read', date, date, 'entry_date'),
       records('diary_read_events', date, date, 'event_date'),
+      media.sections(date),
     ]);
     if (request !== dayRequest || !dialog.open) return;
-    const displayed = [entry ? node('p', entry.body, 'entry-body') : node('p', 'この日の日記はありません。', 'empty')];
+    const displayed = [];
+    if (entry?.body) displayed.push(node('p', entry.body, 'entry-body'));
+    if (!entry?.body && !sections.length) displayed.push(node('p', 'この日の日記はありません。', 'empty'));
     if (entry?.tags?.length) displayed.push(node('p', entry.tags.join(' ・ '), 'tags'));
+    const refresh = () => {
+      if (request === dayRequest && dialog.open) showDay(date);
+      render();
+    };
+    const articles = sections.map(section => media.daySection(section, refresh, zoomPhoto));
+    displayed.push(...articles.map(item => item.article), media.newSection(date, refresh));
     if (events.length) {
       const section = node('section', '', 'events');
       section.append(node('h3', '予定'));
@@ -213,6 +235,7 @@ async function showDay(date) {
       displayed.push(section);
     }
     dayContent.replaceChildren(...displayed);
+    articles.forEach(item => item.load());
   } catch {
     if (request === dayRequest && dialog.open) finishError(dayContent, () => showDay(date));
   } finally {
@@ -232,7 +255,10 @@ function updateSession(session) {
   accountId = nextId;
   ++viewRequest;
   ++dayRequest;
+  if (photoDialog.open) photoDialog.close();
   if (dialog.open) dialog.close();
+  media?.clear();
+  chatImport.value = '';
   content.replaceChildren();
   dayContent.replaceChildren();
   query = '';
@@ -267,8 +293,10 @@ searchForm.addEventListener('submit', event => {
 });
 byId('day-back').addEventListener('click', () => moveDay(-1));
 byId('day-next').addEventListener('click', () => moveDay(1));
+photoDialog.addEventListener('close', () => photoFull.removeAttribute('src'));
 dialog.addEventListener('close', () => {
   ++dayRequest;
+  media.clear();
   dayContent.replaceChildren();
 });
 dayContent.addEventListener('touchstart', event => {
@@ -357,6 +385,30 @@ codeForm.addEventListener('submit', async event => {
   }
 });
 
+chatImport.addEventListener('change', async () => {
+  const file = chatImport.files[0];
+  if (!accountId || !file) return;
+  const owner = accountId;
+  chatImport.disabled = true;
+  signOut.disabled = true;
+  notice('会話の記録を取り込んでいます…');
+  try {
+    const date = await media.importChat(file);
+    if (owner !== accountId) return;
+    notice('会話の記録を取り込みました。');
+    month = date.slice(0, 7);
+    await Promise.all([render(), showDay(date)]);
+  } catch (error) {
+    if (owner === accountId) {
+      notice('取り込みを完了できませんでした。同じ会話記録ファイルで再試行できます。', true);
+    }
+  } finally {
+    chatImport.value = '';
+    chatImport.disabled = false;
+    signOut.disabled = false;
+  }
+});
+
 signOut.addEventListener('click', async () => {
   signOut.disabled = true;
   try {
@@ -374,6 +426,7 @@ if (globalThis.supabase) {
   client = globalThis.supabase.createClient(supabaseUrl, supabaseKey, {
     auth: { persistSession: false, detectSessionInUrl: false },
   });
+  media = diaryMedia(client, () => accountId);
   client.auth.onAuthStateChange((_event, session) => {
     // Schedule reads outside the auth callback.
     setTimeout(() => updateSession(session), 0);

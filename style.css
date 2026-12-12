@@ -74,3 +74,18 @@ dialog::backdrop { background: #27292266; }
 .review { padding: .85rem 1rem; }
 .review-entry h3 { margin-bottom: .45rem; }
 .date-link { padding: .3rem .5rem; font-size: .95rem; }
+
+.diary-section, .chat-import { border-top: 1px solid var(--edge); margin-top: 1rem; padding-top: .85rem; }
+.diary-section h3 { margin-bottom: .45rem; }
+.media-editor, .chat-import label { margin-top: .55rem; }
+.media-editor summary, .chat-import summary { padding: .45rem 0; cursor: pointer; }
+.media-editor form { display: grid; gap: .5rem; padding: .45rem 0; }
+textarea { font: inherit; width: 100%; border: 1px solid #aaa699; border-radius: .4rem; padding: .55rem .65rem; resize: vertical; }
+.photo-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr)); gap: .65rem; margin: .7rem 0; }
+.one-photo { display: block; }
+.diary-photo { min-width: 0; margin: 0; }
+.diary-photo figcaption, #photo-caption { overflow-wrap: anywhere; margin-top: .3rem; }
+.photo-preview { display: flex; align-items: center; justify-content: center; width: 100%; padding: .3rem; }
+.photo-preview img { display: block; width: 100%; max-height: 12rem; object-fit: contain; }
+.one-photo img { max-height: 28rem; }
+#photo-full { display: block; width: 100%; margin: .8rem auto 0; max-height: 65vh; object-fit: contain; }
