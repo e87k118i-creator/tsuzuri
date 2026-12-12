@@ -17,12 +17,23 @@
   </header>
   <main>
     <p id="notice" role="status" hidden></p>
-    <form id="login" class="sheet login" hidden>
-      <h2>ログイン</h2>
-      <label>メールアドレス <input name="email" type="email" autocomplete="username" required></label>
-      <label>パスワード <input name="password" type="password" autocomplete="current-password" required></label>
-      <button class="primary" type="submit">ログイン</button>
-    </form>
+    <section id="login" class="sheet login" aria-labelledby="login-title" hidden>
+      <h2 id="login-title">ログイン</h2>
+      <form id="email-form">
+        <p>「こしらえ」で使っているメールアドレスを入力してください。</p>
+        <label>メールアドレス <input name="email" type="email" autocomplete="email" required></label>
+        <button class="primary" type="submit">確認コードを送信</button>
+      </form>
+      <form id="code-form" hidden>
+        <p id="code-instructions"></p>
+        <label>確認コード <input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required></label>
+        <button class="primary" type="submit">ログイン</button>
+        <div class="login-actions">
+          <button id="resend-code" class="quiet" type="button">コードを再送</button>
+          <button id="change-email" class="quiet" type="button">メールアドレスを変更</button>
+        </div>
+      </form>
+    </section>
     <section id="journal" hidden aria-label="日記帳">
       <nav id="views" aria-label="日記帳の表示">
         <button data-view="calendar" type="button">カレンダー</button>

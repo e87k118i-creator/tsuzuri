@@ -31,6 +31,9 @@ h2 { font-size: 1.24rem; }
 main { padding-bottom: max(2rem, env(safe-area-inset-bottom)); }
 .sheet, dialog { background: var(--paper); border: 1px solid var(--edge); border-radius: .6rem; }
 .login { display: grid; gap: .9rem; padding: 1.25rem; max-width: 26rem; }
+.login form { display: grid; gap: .9rem; }
+.login form p { line-height: 1.6; overflow-wrap: anywhere; }
+.login-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 label { display: grid; gap: .35rem; font-size: .9rem; font-weight: 600; }
 input { min-height: 44px; width: 100%; color: inherit; background: white; border: 1px solid #aaa699; border-radius: .4rem; padding: .55rem .65rem; font-size: 1rem; }
 .primary, nav button[aria-current="page"] { color: white; background: var(--accent); border-color: var(--accent); }

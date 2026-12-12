@@ -2,6 +2,10 @@ import { supabaseUrl, supabaseKey } from './config.js';
 
 const byId = id => document.getElementById(id);
 const login = byId('login');
+const emailForm = byId('email-form');
+const codeForm = byId('code-form');
+const resendCode = byId('resend-code');
+const changeEmail = byId('change-email');
 const signOut = byId('sign-out');
 const journal = byId('journal');
 const searchForm = byId('search-form');
@@ -28,6 +32,7 @@ let viewRequest = 0;
 let dayRequest = 0;
 let swipeStart;
 let client;
+let pendingEmail = '';
 
 function node(tag, text, className) {
   const element = document.createElement(tag);
@@ -233,6 +238,10 @@ function updateSession(session) {
   query = '';
   searchForm.reset();
   login.hidden = Boolean(accountId);
+  if (accountId) {
+    resetLogin();
+    emailForm.reset();
+  }
   journal.hidden = !accountId;
   signOut.hidden = !accountId;
   notice('');
@@ -276,23 +285,75 @@ dayContent.addEventListener('touchend', event => {
 }, { passive: true });
 dayContent.addEventListener('touchcancel', () => { swipeStart = null; });
 
-login.addEventListener('submit', async event => {
-  event.preventDefault();
-  const submit = login.querySelector('button');
-  submit.disabled = true;
-  notice('ログインしています…');
+function resetLogin() {
+  pendingEmail = '';
+  codeForm.reset();
+  byId('code-instructions').textContent = '';
+  codeForm.hidden = true;
+  emailForm.hidden = false;
+}
+
+function setLoginBusy(busy) {
+  for (const control of login.querySelectorAll('input, button')) control.disabled = busy;
+}
+
+async function sendCode(email) {
+  setLoginBusy(true);
+  notice('確認コードを送信しています…');
   try {
-    const { data, error } = await client.auth.signInWithPassword({
-      email: login.elements.email.value.trim(),
-      password: login.elements.password.value,
+    const { error } = await client.auth.signInWithOtp({
+      email,
+      options: { shouldCreateUser: false },
     });
     if (error) throw error;
-    login.reset();
+    pendingEmail = email;
+    codeForm.reset();
+    byId('code-instructions').textContent = email + ' に届いた確認コードを入力してください。';
+    emailForm.hidden = true;
+    codeForm.hidden = false;
+    notice('確認コードを送信しました。');
+  } catch {
+    notice('確認コードを送信できませんでした。登録済みのアドレスを確認し、少し待ってからお試しください。', true);
+  } finally {
+    setLoginBusy(false);
+    if (!codeForm.hidden) codeForm.elements.code.focus();
+  }
+}
+
+emailForm.addEventListener('submit', event => {
+  event.preventDefault();
+  sendCode(emailForm.elements.email.value.trim());
+});
+
+resendCode.addEventListener('click', () => {
+  if (pendingEmail) sendCode(pendingEmail);
+});
+
+changeEmail.addEventListener('click', () => {
+  resetLogin();
+  notice('');
+  emailForm.elements.email.focus();
+});
+
+codeForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!pendingEmail) return;
+  const token = codeForm.elements.code.value.trim().normalize('NFKC');
+  if (!/^\d{6,8}$/.test(token)) {
+    notice('メールに届いた6〜8桁の確認コードを入力してください。', true);
+    return;
+  }
+  setLoginBusy(true);
+  notice('確認コードを照合しています…');
+  try {
+    const { data, error } = await client.auth.verifyOtp({ email: pendingEmail, token, type: 'email' });
+    if (error) throw error;
+    if (!data.session) throw new Error('Missing session');
     updateSession(data.session);
   } catch {
-    notice('ログインできませんでした。入力内容と通信状況をご確認ください。', true);
+    notice('ログインできませんでした。確認コードを見直すか、新しいコードを送信してください。', true);
   } finally {
-    submit.disabled = false;
+    setLoginBusy(false);
   }
 });
 
