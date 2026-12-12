@@ -1,3 +1,4 @@
+import { voiceConnection } from './voice-consent.js';
 import { diaryMedia } from './media.js';
 import { supabaseUrl, supabaseKey } from './config.js';
 
@@ -37,6 +38,7 @@ let dayRequest = 0;
 let swipeStart;
 let client;
 let media;
+let voice;
 let pendingEmail = '';
 
 function node(tag, text, className) {
@@ -255,6 +257,7 @@ function updateSession(session) {
   accountId = nextId;
   ++viewRequest;
   ++dayRequest;
+  voice?.sessionChanged(Boolean(accountId));
   if (photoDialog.open) photoDialog.close();
   if (dialog.open) dialog.close();
   media?.clear();
@@ -427,6 +430,7 @@ if (globalThis.supabase) {
     auth: { persistSession: false, detectSessionInUrl: false },
   });
   media = diaryMedia(client, () => accountId);
+  voice = voiceConnection(client, supabaseUrl);
   client.auth.onAuthStateChange((_event, session) => {
     // Schedule reads outside the auth callback.
     setTimeout(() => updateSession(session), 0);

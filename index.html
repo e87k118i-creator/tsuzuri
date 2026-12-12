@@ -61,6 +61,11 @@
           <input id="chat-import" type="file" accept="application/json,.json">
         </label>
       </details>
+      <details id="voice-settings" class="chat-import">
+        <summary>ChatGPT音声連携</summary>
+        <p id="voice-status" role="status"></p>
+        <button id="voice-revoke" class="quiet" type="button" hidden>接続を解除</button>
+      </details>
     </section>
   </main>
   <dialog id="day" aria-labelledby="day-date">
@@ -72,6 +77,15 @@
     <div class="day-controls">
       <button id="day-back" type="button">‹ 前日</button>
       <button id="day-next" type="button">翌日 ›</button>
+    </div>
+  </dialog>
+  <dialog id="voice-consent" aria-labelledby="voice-title">
+    <h2 id="voice-title">ChatGPTからの保存を許可</h2>
+    <p>ChatGPTが、日記対話でまとめた本文と添付写真をこのアカウントの「つづり」に追記できるようにします。</p>
+    <p id="voice-consent-status" role="status"></p>
+    <div class="login-actions">
+      <button id="voice-allow" class="primary" type="button">追記を許可</button>
+      <button id="voice-deny" type="button">許可しない</button>
     </div>
   </dialog>
   <dialog id="photo-dialog" aria-labelledby="photo-title">
