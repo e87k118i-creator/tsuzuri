@@ -122,3 +122,16 @@ grant execute on function public.tsuzuri_voice_issue(uuid, text, text, text),
   public.tsuzuri_voice_revoke(uuid), public.tsuzuri_voice_status(uuid),
   public.tsuzuri_voice_append(text, date, uuid, text, text), public.tsuzuri_voice_reserve(text, uuid, text, text, integer)
   to service_role;
+
+create table diary.voice_redirects (uri text primary key);
+alter table diary.voice_redirects enable row level security;
+revoke all on diary.voice_redirects from public, anon, authenticated;
+grant select on diary.voice_redirects to service_role;
+
+create function public.tsuzuri_voice_is_redirect(p_uri text)
+returns boolean language sql stable security invoker set search_path = '' as $$
+  select exists (select 1 from diary.voice_redirects where uri = p_uri);
+$$;
+
+revoke execute on function public.tsuzuri_voice_is_redirect(text) from public, anon, authenticated;
+grant execute on function public.tsuzuri_voice_is_redirect(text) to service_role;

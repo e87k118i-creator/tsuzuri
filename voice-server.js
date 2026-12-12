@@ -200,7 +200,9 @@ export function voiceHandler({ projectUrl, adminKey, publicKey, fetcher = fetch 
     }
     const input = JSON.parse(await limitedText(request, 6000));
     const values = new URLSearchParams(input);
-    if (!oauthQuery(values, root)) return json({ error: 'invalid_request' }, 400, cors);
+    if (!oauthQuery(values, root) || !await rpc('is_redirect', { p_uri: values.get('redirect_uri') })) {
+      return json({ error: 'invalid_request' }, 400, cors);
+    }
     const redirect = new URL(values.get('redirect_uri'));
     redirect.searchParams.set('state', values.get('state'));
     if (input.decision !== 'approve') {
@@ -341,7 +343,9 @@ export function voiceHandler({ projectUrl, adminKey, publicKey, fetcher = fetch 
       }
       if (request.method === 'GET' && leaf === '/authorize') {
         const params = new URL(request.url).searchParams;
-        if (!oauthQuery(params, root)) return json({ error: 'invalid_request' }, 400);
+        if (!oauthQuery(params, root) || !await rpc('is_redirect', { p_uri: params.get('redirect_uri') })) {
+          return json({ error: 'invalid_request' }, 400);
+        }
         const destination = new URL(site);
         for (const key of ['client_id', 'response_type', 'redirect_uri', 'code_challenge', 'code_challenge_method', 'state', 'scope', 'resource']) {
           if (params.has(key)) destination.searchParams.set(key, params.get(key));
