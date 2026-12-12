@@ -140,8 +140,8 @@ async function render() {
   const last = dateKey(end);
 
   for (const control of byId('views').querySelectorAll('button')) {
-    control.toggleAttribute('aria-current', control.dataset.view === view);
     if (control.dataset.view === view) control.setAttribute('aria-current', 'page');
+    else control.removeAttribute('aria-current');
   }
   byId('month-controls').hidden = view === 'search';
   byId('month').textContent = monthLabel.format(dateAt(first));
@@ -311,7 +311,7 @@ signOut.addEventListener('click', async () => {
 
 if (globalThis.supabase) {
   client = globalThis.supabase.createClient(supabaseUrl, supabaseKey, {
-    auth: { storageKey: 'tsuzuri-auth', detectSessionInUrl: false },
+    auth: { persistSession: false, detectSessionInUrl: false },
   });
   client.auth.onAuthStateChange((_event, session) => {
     // Schedule reads outside the auth callback.
